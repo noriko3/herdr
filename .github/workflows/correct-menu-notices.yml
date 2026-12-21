@@ -1,0 +1,59 @@
+name: Correct license notices for menu-0.9.5-1
+on:
+  push:
+    branches: [correct-menu-notices-1]
+permissions:
+  contents: write
+jobs:
+  correct:
+    if: github.repository == 'noriko3/herdr' && github.actor == 'noriko3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_REPO: noriko3/herdr
+      TAG: menu-0.9.5-1
+      PKG: herdr-0.9.5-menu.1-linux-arm64.tar.gz
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: ca915f88d859dc27fe30dc075928b0893661d7a7
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
+        with:
+          toolchain: 1.96.1
+      - name: Verify source and published archive
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^{tree})" = "3cbe56aa473727ca1d8b4131e3100cf39f6a06ae"
+          mkdir original
+          curl -fsSL --retry 3 "https://github.com/noriko3/herdr/releases/download/$TAG/$PKG" -o "original/$PKG"
+          echo "a4ffdb7f59cf03d7822e322f4c8dea047fa562d9edbf8363d2ec44ed2ec2d45c  original/$PKG" | sha256sum -c -
+          tar -xzf "original/$PKG"
+          echo '51552f5f79465b8fe5d3a5e24a5f31821b33ffa2da9192296118e92bb613c450  herdr-menu/herdr' | sha256sum -c -
+      - name: Collect and verify notices
+        run: |
+          set -euo pipefail
+          python3 scripts/wsl-notices.py herdr-menu
+          echo "notices_commit=ca915f88d859dc27fe30dc075928b0893661d7a7" >> herdr-menu/BUILD_INFO.txt
+          cat > update.md <<'END'
+          **2026-12-22 配布物を更新**　実行ファイルは同一です。ライセンス本文・変更一覧を追加し、アーカイブの SHA-256 を更新しました。旧版をお持ちの方も再ダウンロードするか、追加の THIRD-PARTY-NOTICES.txt と CHANGES.txt を一緒に保管してください。
+
+          [変更注記とライセンス生成処理を含むソース](https://github.com/noriko3/herdr/tree/ca915f88d859dc27fe30dc075928b0893661d7a7) · [Source with modification notices (tar.gz)](https://github.com/noriko3/herdr/archive/ca915f88d859dc27fe30dc075928b0893661d7a7.tar.gz)
+
+          Licensing update: unchanged executable, revised archive and SHA-256. Keep the included notices when redistributing.
+
+          END
+          cat update.md herdr-menu/README.md > notes.md
+          cp notes.md herdr-menu/README.md
+          (cd herdr-menu && sha256sum -c SHA256SUMS)
+          tar -czf "$PKG" herdr-menu
+          sha256sum "$PKG" | tee SHA256SUMS
+      - name: Update distribution and post notices for prior downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" herdr-menu/THIRD-PARTY-NOTICES.txt herdr-menu/CHANGES.txt --clobber
+          gh release upload "$TAG" "$PKG" --clobber
+          gh release upload "$TAG" SHA256SUMS --clobber
+          gh release edit "$TAG" --notes-file notes.md --latest=false
