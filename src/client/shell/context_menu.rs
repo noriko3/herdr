@@ -4,7 +4,11 @@ impl ClientContextMenuOverlay {
     pub(super) fn items(&self) -> Vec<ClientContextMenuItem> {
         use ClientContextMenuAction as Action;
 
-        let item = |label, action| ClientContextMenuItem { label, action };
+        let item = |label, action| ClientContextMenuItem {
+            label,
+            action,
+            enabled: true,
+        };
         match &self.target {
             ClientContextMenuTarget::Workspace { is_git: false, .. } => {
                 vec![item("Rename", Action::Rename), item("Close", Action::Close)]
@@ -53,6 +57,7 @@ impl ClientContextMenuOverlay {
             ClientContextMenuTarget::Pane {
                 source_pane_id,
                 has_manual_label,
+                can_copy,
                 right_click_passthrough,
                 ..
             } => {
@@ -64,6 +69,11 @@ impl ClientContextMenuOverlay {
                     items.push(item("Swap with focused pane", Action::SwapWithFocusedPane));
                 }
                 items.extend([
+                    ClientContextMenuItem {
+                        enabled: *can_copy,
+                        ..item("Copy", Action::CopySelection)
+                    },
+                    item("Paste", Action::PasteClipboard),
                     item("Split right", Action::SplitRight),
                     item("Split down", Action::SplitDown),
                     item("Zoom", Action::Zoom),
@@ -155,6 +165,7 @@ impl ClientShellState {
             .filter(|focused| focused != &pane_id);
         self.overlay = Some(ClientShellOverlay::ContextMenu(ClientContextMenuOverlay {
             target: ClientContextMenuTarget::Pane {
+                can_copy: self.can_copy_pane_selection(&pane_id),
                 pane_id,
                 workspace_id: pane.workspace_id.clone(),
                 source_pane_id,
@@ -171,12 +182,18 @@ impl ClientShellState {
         let Some(ClientShellOverlay::ContextMenu(menu)) = self.overlay.as_mut() else {
             return;
         };
-        let item_count = menu.items().len();
-        if item_count == 0 {
-            return;
+        let items = menu.items();
+        let mut next = menu.highlighted;
+        while let Some(index) = next.checked_add_signed(delta) {
+            let Some(item) = items.get(index) else {
+                break;
+            };
+            if item.enabled || delta == 0 {
+                menu.highlighted = index;
+                break;
+            }
+            next = index;
         }
-        menu.highlighted = (menu.highlighted as isize + delta)
-            .clamp(0, item_count.saturating_sub(1) as isize) as usize;
     }
 
     pub(super) fn activate_context_menu_item(
@@ -187,10 +204,16 @@ impl ClientShellState {
         let Some(ClientShellOverlay::ContextMenu(menu)) = self.overlay.take() else {
             return;
         };
-        let Some(action) = menu.items().get(index).map(|item| item.action) else {
+        let items = menu.items();
+        let Some(item) = items.get(index) else {
             outcome.repaint = true;
             return;
         };
+        if !item.enabled {
+            self.overlay = Some(ClientShellOverlay::ContextMenu(menu));
+            return;
+        }
+        let action = item.action;
         match menu.target {
             ClientContextMenuTarget::Workspace {
                 workspace_id,
@@ -355,6 +378,29 @@ impl ClientShellState {
         }
     }
 
+    fn can_copy_pane_selection(&self, pane_id: &str) -> bool {
+        self.selection
+            .as_ref()
+            .is_some_and(|selection| selection.pane_id == pane_id && selection.is_visible())
+    }
+
+    pub(super) fn paste_into_menu_pane(
+        &mut self,
+        pane_id: String,
+        outcome: &mut ClientShellInput,
+        read_text: impl FnOnce() -> Option<String>,
+    ) {
+        let Some(text) = read_text().filter(|text| !text.is_empty()) else {
+            self.set_endpoint_error("No clipboard text available");
+            return;
+        };
+        super::push_target_event(
+            ClientInputTarget::Pane(pane_id),
+            ClientPaneInputEvent::Paste(text),
+            outcome,
+        );
+    }
+
     fn activate_pane_context_action(
         &mut self,
         pane_id: String,
@@ -370,6 +416,19 @@ impl ClientShellState {
         };
 
         match action {
+            ClientContextMenuAction::CopySelection => {
+                if self.can_copy_pane_selection(&pane_id) {
+                    self.request_selection_copy(outcome, true);
+                    if self.mode != ClientShellMode::Copy {
+                        self.selection = None;
+                        self.stop_selection_autoscroll();
+                        self.selection_highlight_clear_deadline = None;
+                    }
+                }
+            }
+            ClientContextMenuAction::PasteClipboard => {
+                self.paste_into_menu_pane(pane_id, outcome, crate::platform::read_clipboard_text);
+            }
             ClientContextMenuAction::RenamePane => {
                 let label = self.snapshot.as_deref().and_then(|snapshot| {
                     snapshot

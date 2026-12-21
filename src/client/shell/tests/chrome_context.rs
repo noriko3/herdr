@@ -295,6 +295,61 @@ fn client_owned_sidebar_dividers_resize_live() {
 }
 
 #[test]
+fn pane_menu_copy_requires_a_selection_in_the_target_pane() {
+    let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+    state.config.copy_on_select = false;
+    state.set_snapshot(Box::new(snapshot()));
+    state.set_pane_surface(surface());
+    for selected in [None, Some("pane_2"), Some("pane_1")] {
+        state.selection = selected.map(|id| {
+            crate::selection::Selection::absolute_range(id.to_owned(), (0, 0), (0, 2))
+        });
+        state.open_pane_context_menu("pane_1".into(), 1, 1);
+        let Some(ClientShellOverlay::ContextMenu(menu)) = &state.overlay else {
+            panic!("missing pane menu");
+        };
+        let items = menu.items();
+        let copy = items.iter().position(|item| item.label == "Copy").unwrap();
+        assert!(items.iter().any(|item| item.label == "Paste" && item.enabled));
+        let enabled = selected == Some("pane_1");
+        assert_eq!(items[copy].enabled, enabled);
+        let mut outcome = ClientShellInput::default();
+        state.activate_context_menu_item(copy, &mut outcome);
+        if enabled {
+            assert!(matches!(
+                &outcome.actions[..],
+                [ClientShellAction::Endpoint { request, .. }]
+                    if matches!(&request.method, crate::api::schema::Method::PaneSelectionRead(p)
+                        if p.pane_id == "pane_1")
+            ));
+            assert!(state.selection.is_none());
+        } else {
+            assert!(outcome.actions.is_empty());
+            assert!(state.overlay.is_some());
+        }
+    }
+}
+
+#[test]
+fn pane_menu_paste_preserves_text_and_targets_clicked_pane() {
+    let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+    state.set_snapshot(Box::new(snapshot()));
+    let mut outcome = ClientShellInput::default();
+    for empty in [None, Some(String::new())] {
+        state.paste_into_menu_pane("pane_2".into(), &mut outcome, || empty);
+        assert!(outcome.requests.is_empty());
+    }
+    let clipboard = "一行目\n二行目";
+    state.paste_into_menu_pane("pane_2".into(), &mut outcome, || Some(clipboard.into()));
+    assert!(matches!(
+        &outcome.requests[..],
+        [ClientMessage::ClientShellPaneInput { pane_id, events }]
+            if pane_id == "pane_2"
+                && matches!(&events[..], [ClientPaneInputEvent::Paste(text)] if text == clipboard)
+    ));
+}
+
+#[test]
 fn context_menus_capture_stable_targets_and_route_actions() {
     let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
     state.set_snapshot(Box::new(snapshot()));

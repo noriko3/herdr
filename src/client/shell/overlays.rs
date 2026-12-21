@@ -199,7 +199,12 @@ pub(crate) fn render_context_menu(
         }
         let row = Rect::new(inner.x, row_y, inner.width, 1);
         let highlighted = index == menu.highlighted;
-        let style = if highlighted {
+        let style = if !item.enabled {
+            Style::default()
+                .fg(palette.text)
+                .bg(palette.panel_bg)
+                .add_modifier(Modifier::DIM)
+        } else if highlighted {
             Style::default()
                 .fg(palette.accent_foreground())
                 .bg(palette.accent)

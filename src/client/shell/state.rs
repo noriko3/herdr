@@ -525,6 +525,8 @@ pub(super) enum ClientContextMenuAction {
     SplitDown,
     Zoom,
     ToggleRightClickPassthrough,
+    CopySelection,
+    PasteClipboard,
     ClosePane,
 }
 
@@ -547,6 +549,7 @@ pub(super) enum ClientContextMenuTarget {
         workspace_id: String,
         source_pane_id: Option<String>,
         has_manual_label: bool,
+        can_copy: bool,
         right_click_passthrough: bool,
     },
 }
@@ -562,6 +565,7 @@ pub(super) struct ClientContextMenuOverlay {
 pub(super) struct ClientContextMenuItem {
     pub(super) label: &'static str,
     pub(super) action: ClientContextMenuAction,
+    pub(super) enabled: bool,
 }
 
 #[derive(Debug)]

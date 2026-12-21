@@ -1,0 +1,59 @@
+name: Herdr WSL ARM64
+
+on:
+  push:
+    branches: [wsl-arm64-menu]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'noriko3/herdr'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    env:
+      LIBGHOSTTY_VT_OPTIMIZE: ReleaseSafe
+      LIBGHOSTTY_VT_SIMD: 'false'
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: gcc
+      CARGO_BUILD_TARGET: aarch64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # v1
+        with:
+          toolchain: 1.96.1
+          targets: aarch64-unknown-linux-musl
+      - uses: vercel-labs/setup-zig@83c1594f26b86da8a9a8ddd9b5ee5f3af0f96943 # v1.0.2
+        with:
+          version: 0.16.0
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build musl-tools
+      - name: Test clipboard and pane menu
+        run: |
+          cargo test --release --locked -p herdr --bin herdr -- pane_menu_ read_clipboard_text_commands_include_session_backends context_menus_capture_stable_targets_and_route_actions | tee test.log
+          grep -F 'pane_menu_copy_requires_a_selection_in_the_target_pane ... ok' test.log
+          grep -F 'pane_menu_paste_preserves_text_and_targets_clicked_pane ... ok' test.log
+        shell: bash
+      - name: Build and check Linux ARM64 executable
+        run: |
+          cargo build --release --locked -p herdr --bin herdr
+          mkdir dist
+          cp "target/$CARGO_BUILD_TARGET/release/herdr" dist/herdr
+          cd dist
+          file herdr | tee BUILD_INFO.txt
+          grep -F 'ARM aarch64' BUILD_INFO.txt
+          grep -E 'statically linked|static-pie linked' BUILD_INFO.txt
+          ./herdr --version
+          echo "commit=$GITHUB_SHA" >> BUILD_INFO.txt
+          sha256sum herdr > SHA256SUMS
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: herdr-wsl-arm64-menu
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

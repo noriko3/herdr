@@ -29,6 +29,8 @@ Windows Terminal can still intercept URLs it detects in visible text. For reliab
 
 If you configure `ui.right_click_passthrough_modifier`, that modifier plus right-click sends right-click, hold, and drag gestures to mouse-reporting pane apps. To make normal right-click go to one pane app, choose **Send right-clicks to pane** from that pane's menu or run `herdr pane input --current --right-click pane` inside it. Right-click the pane frame to reopen Herdr's menu.
 
+Right-click a pane and choose **Paste** to send local clipboard text to that pane. On WSLg, install `wl-clipboard` for Wayland clipboard access. To copy manually, set `ui.copy_on_select = false`, select text, then right-click the same pane and choose **Copy**. With automatic copying enabled, releasing the mouse normally clears the selection and **Copy** is dimmed.
+
 ## Run an agent
 
 Start your coding agent in a pane:
