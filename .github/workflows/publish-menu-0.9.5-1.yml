@@ -1,0 +1,74 @@
+name: Publish verified WSL menu build 0.9.5-1
+on:
+  push:
+    branches: [publish-menu-0.9.5-1]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'noriko3/herdr' && github.actor == 'noriko3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_REPO: noriko3/herdr
+      SOURCE: 52398c7f90690a753c81aa6eecbcafb26afab0b5
+      PACKAGE: herdr-0.9.5-menu.1-linux-arm64.tar.gz
+      TAG: menu-0.9.5-1
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+      - name: Verify original Actions archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          gh api repos/noriko3/herdr/actions/artifacts/17460700574/zip > original.zip
+          echo 'ceeebe22ccf10b1b40c5c13412598746c0bf9fa9f7bcb5c4e7e30f012a55d822  original.zip' | sha256sum -c -
+          unzip -q original.zip herdr BUILD_INFO.txt SHA256SUMS -d herdr-menu
+          cd herdr-menu
+          grep -Fx "commit=$SOURCE" BUILD_INFO.txt
+          sha256sum -c SHA256SUMS
+          file herdr | grep 'ARM aarch64'
+      - name: Package binary and documentation
+        run: |
+          set -euo pipefail
+          chmod 755 herdr-menu/herdr
+          cp LICENSE WSL-ARM64.md herdr-menu/
+          cp vendor/libghostty-vt/LICENSE herdr-menu/LICENSE-ghostty
+          cat > herdr-menu/README.md <<'NOTES'
+          Herdr 0.9.5 の非公式ビルドです。WSL2 の Linux ARM64（aarch64）向けです。x86_64 と Windows ネイティブには対応していません。
+
+          - ペインの右クリックメニューに **Copy / Paste** を追加しました。右クリックだけで即貼り付けはしません。
+          - Paste は右クリックしたペインにテキストを送ります。キーバインドの変更はありません。
+          - 自動コピーを切って手動でコピーする場合は、`~/.config/herdr/config.toml` の `[ui]` に `copy_on_select = false` を設定します。選択がない場合は Copy がグレーになります。
+          - WSLg で Windows から貼り付けるには `wl-paste` が必要です（Debian / Ubuntu なら `sudo apt install wl-clipboard`）。
+
+          ### 既存の Herdr を置き換えずに試す
+
+          Herdr の外で、新しい WSL のターミナルを開き、空のディレクトリで実行してください。
+
+          ```bash
+          base=https://github.com/noriko3/herdr/releases/download/menu-0.9.5-1
+          pkg=herdr-0.9.5-menu.1-linux-arm64.tar.gz
+          wget "$base/$pkg" "$base/SHA256SUMS" &&
+          sha256sum -c SHA256SUMS &&
+          tar -xzf "$pkg" &&
+          ./herdr-menu/herdr --session menu-test
+          ```
+
+          Unofficial Herdr 0.9.5 build for Linux ARM64 / WSL2. Adds Copy and Paste to the pane context menu and prevents wl-paste from appending a newline. See [WSL setup](https://github.com/noriko3/herdr/blob/52398c7f90690a753c81aa6eecbcafb26afab0b5/WSL-ARM64.md) and [build #2](https://github.com/noriko3/herdr/actions/runs/50850793073). Based on [Herdr](https://github.com/herdrdev/herdr) (Apache-2.0).
+          NOTES
+          tar -czf "$PACKAGE" herdr-menu
+          sha256sum "$PACKAGE" > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create fork release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "$PACKAGE" SHA256SUMS --target "$SOURCE" --latest=false \
+            --title 'Herdr 0.9.5 + Copy/Paste menu • Linux ARM64 (unofficial)' \
+            --notes-file herdr-menu/README.md
