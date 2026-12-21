@@ -1,3 +1,4 @@
+// Modified by noriko3 in the WSL menu fork. Test pane clipboard actions.
 use super::*;
 
 #[test]

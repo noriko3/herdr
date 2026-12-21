@@ -1,3 +1,4 @@
+// Modified by noriko3 in the WSL menu fork. Track selection availability and clipboard actions.
 use super::*;
 
 pub(super) const MIN_TAB_WIDTH: u16 = 8;

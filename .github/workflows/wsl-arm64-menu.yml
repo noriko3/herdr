@@ -33,6 +33,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build musl-tools
+      - name: Collect Linux ARM64 license texts
+        run: python3 scripts/wsl-notices.py dist
       - name: Test clipboard and pane menu
         run: |
           cargo test --release --locked -p herdr --bin herdr -- pane_menu_ read_clipboard_text_commands_include_session_backends context_menus_capture_stable_targets_and_route_actions | tee test.log
@@ -42,7 +44,6 @@ jobs:
       - name: Build and check Linux ARM64 executable
         run: |
           cargo build --release --locked -p herdr --bin herdr
-          mkdir dist
           cp "target/$CARGO_BUILD_TARGET/release/herdr" dist/herdr
           cd dist
           file herdr | tee BUILD_INFO.txt

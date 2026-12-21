@@ -1,0 +1,15 @@
+Unofficial Herdr 0.9.5 WSL ARM64 menu fork by noriko3
+Upstream: https://github.com/herdrdev/herdr/tree/fc0f99a5c54e40e60270c4f91c20ebaef03bb924
+Fork: https://github.com/noriko3/herdr/tree/wsl-arm64-menu
+
+Changes to Herdr: Copy and Paste in the pane menu, disabled Copy without
+a selection, Wayland paste without a synthetic trailing newline, tests,
+quick start, packaging and notices. No upstream endorsement is implied.
+Herdr and its local Rust binding use Apache-2.0 (LICENSE).
+The vendored Ghostty terminal library uses MIT (LICENSE-ghostty).
+
+Supplemental sources in THIRD-PARTY-NOTICES.txt:
+- Ratatui workspace LICENSE at ratatui-v0.30.0 and matching component tags.
+- Rust 1.96.1 LICENSE-MIT and musl 1.2.5 COPYRIGHT for the static runtime.
+- Zig LICENSE, uucode 2826a37 LICENSE.md and licenses/, Wuffs 7411f48 LICENSE.
+- Cargo registry and local package license files from the locked ARM64 graph.

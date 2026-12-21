@@ -23,3 +23,10 @@ The test session uses the same user settings.
   section of `~/.config/herdr/config.toml`, then select text and right-click
   in the same pane. Copy is dimmed without a selection.
 - If a pane app handles right-clicks itself, right-click the pane frame.
+
+## Redistribution
+
+This unofficial fork modifies the Herdr pane menu, selection behavior,
+Wayland clipboard reads, tests and quick start. See CHANGES.txt and
+THIRD-PARTY-NOTICES.txt in the archive. Keep these with LICENSE and
+LICENSE-ghostty when redistributing the binary.

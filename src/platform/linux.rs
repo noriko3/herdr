@@ -1,3 +1,4 @@
+// Modified by noriko3 in the WSL menu fork. Preserve clipboard text without adding a newline.
 use std::{
     collections::{HashSet, VecDeque},
     io::{Read, Write},

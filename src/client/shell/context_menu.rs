@@ -1,3 +1,4 @@
+// Modified by noriko3 in the WSL menu fork. Add Copy and Paste actions to the pane context menu.
 use super::*;
 
 impl ClientContextMenuOverlay {

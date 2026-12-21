@@ -1,3 +1,4 @@
+// Modified by noriko3 in the WSL menu fork. Dim unavailable menu entries.
 use super::*;
 
 mod settings_overlay;
