@@ -692,7 +692,10 @@ pub(in crate::client::shell) fn workspace_rows(
 
 // Fork: use the same visible order as SwitchWorkspace, before scrolling.
 // Change only the rendered name, never the workspace identity or agent labels.
-pub(super) fn number_workspace_label(rows: &mut [Vec<crate::ui::ResolvedToken>], position: usize) {
+pub(in crate::client::shell) fn number_workspace_label(
+    rows: &mut [Vec<crate::ui::ResolvedToken>],
+    position: usize,
+) {
     for token in rows.iter_mut().flatten() {
         if let crate::ui::ResolvedTokenKind::Workspace(name) = &mut token.kind {
             name.insert_str(0, &format!("{}. ", position + 1));
