@@ -1,6 +1,8 @@
 Unofficial Herdr 0.9.5 WSL ARM64 menu fork by noriko3
 Upstream: https://github.com/herdrdev/herdr/tree/fc0f99a5c54e40e60270c4f91c20ebaef03bb924
-Fork: https://github.com/noriko3/herdr/tree/wsl-arm64-menu
+Fork: https://github.com/noriko3/herdr/tree/wsl-space-numbers
+
+Fork change: number workspace names in the expanded sidebar in shortcut order.
 
 Changes to Herdr: Copy and Paste in the pane menu, disabled Copy without
 a selection, Wayland paste without a synthetic trailing newline, tests,

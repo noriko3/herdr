@@ -270,6 +270,7 @@ pub(super) fn render_expanded(
         Endpoint(usize),
         Workspace {
             endpoint: usize,
+            position: usize,
             entry: WorkspaceEntry,
         },
     }
@@ -285,7 +286,9 @@ pub(super) fn render_expanded(
             rows.extend(
                 super::sidebar::workspace_entries(snapshot, collapsed_groups)
                     .into_iter()
-                    .map(|entry| Row::Workspace {
+                    .enumerate()
+                    .map(|(position, entry)| Row::Workspace {
+                        position,
                         endpoint: endpoint_index,
                         entry,
                     }),
@@ -305,7 +308,7 @@ pub(super) fn render_expanded(
         .iter()
         .map(|row| match row {
             Row::Endpoint(_) => 1,
-            Row::Workspace { endpoint, entry } => {
+            Row::Workspace { endpoint, entry, .. } => {
                 let endpoint = &state.endpoints[*endpoint];
                 let collapsed_groups = collapsed_groups_for_endpoint(state, &endpoint.endpoint_id)
                     .unwrap_or(&empty_collapsed_groups);
@@ -343,6 +346,7 @@ pub(super) fn render_expanded(
                 Some(Row::Workspace {
                     endpoint: next_endpoint,
                     entry,
+                    ..
                 }),
             ) if endpoint == next_endpoint => u16::from(!entry.indented) * config.spaces.row_gap,
             _ => 0,
@@ -352,7 +356,7 @@ pub(super) fn render_expanded(
     let reveal_focus = !body.is_empty() && std::mem::take(state.reveal_focused_workspace);
     if reveal_navigation || reveal_focus {
         let selected_row = rows.iter().position(|row| match row {
-            Row::Workspace { endpoint, entry } => {
+            Row::Workspace { endpoint, entry, .. } => {
                 let endpoint = &state.endpoints[*endpoint];
                 endpoint
                     .snapshot
@@ -432,7 +436,11 @@ pub(super) fn render_expanded(
                     .saturating_add(1)
                     .saturating_add(gaps.get(row_index).copied().unwrap_or(0));
             }
-            Row::Workspace { endpoint, entry } => {
+            Row::Workspace {
+                endpoint,
+                entry,
+                position,
+            } => {
                 let endpoint = &state.endpoints[*endpoint];
                 let Some(snapshot) = endpoint.snapshot.as_deref() else {
                     continue;
@@ -447,12 +455,16 @@ pub(super) fn render_expanded(
                     workspace,
                     collapsed_groups,
                 );
-                let tokens = super::sidebar::workspace_rows(
+                let mut tokens = super::sidebar::workspace_rows(
                     workspace,
                     status,
                     entry.indented,
                     &config.spaces,
                 );
+                // Fork: direct jumps are scoped to the active machine.
+                if &endpoint.endpoint_id == state.active_endpoint_id {
+                    super::sidebar::number_workspace_label(&mut tokens, *position);
+                }
                 let height = (tokens.len().max(1).min(u16::MAX as usize) as u16).min(body.height);
                 if y.saturating_add(height) > body.bottom() {
                     break;

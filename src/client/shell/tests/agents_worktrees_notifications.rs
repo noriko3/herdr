@@ -132,7 +132,8 @@ fn grouped_worktrees_render_parent_branch_and_indented_child() {
         .join("\n");
     assert!(text.contains("main"));
     assert!(text.contains("└─"));
-    assert!(text.contains("feature"));
+    // Fork: the linked worktree uses its displayed position and branch label.
+    assert!(text.contains("2. feature"), "{text}");
 
     let mut replacement = (**state.snapshot.as_ref().expect("snapshot")).clone();
     replacement.revision = 2;

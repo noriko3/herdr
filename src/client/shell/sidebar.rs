@@ -304,7 +304,8 @@ pub(crate) fn render_sidebar(
             continue;
         };
         let status = displayed_workspace_status(snapshot, workspace, state.collapsed_groups);
-        let rows = workspace_rows(workspace, status, entry.indented, &config.spaces);
+        let mut rows = workspace_rows(workspace, status, entry.indented, &config.spaces);
+        number_workspace_label(&mut rows, entry_position);
         let row_height = (rows.len().max(1).min(u16::MAX as usize) as u16).min(body.height);
         if y.saturating_add(row_height) > body.bottom() {
             break;
@@ -687,6 +688,17 @@ pub(in crate::client::shell) fn workspace_rows(
             suppress_git_details: indented,
         },
     )
+}
+
+// Fork: use the same visible order as SwitchWorkspace, before scrolling.
+// Change only the rendered name, never the workspace identity or agent labels.
+pub(super) fn number_workspace_label(rows: &mut [Vec<crate::ui::ResolvedToken>], position: usize) {
+    for token in rows.iter_mut().flatten() {
+        if let crate::ui::ResolvedTokenKind::Workspace(name) = &mut token.kind {
+            name.insert_str(0, &format!("{}. ", position + 1));
+            break;
+        }
+    }
 }
 
 pub(in crate::client::shell) fn render_workspace_rows(

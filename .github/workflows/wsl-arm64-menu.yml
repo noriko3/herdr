@@ -2,7 +2,7 @@ name: Herdr WSL ARM64
 
 on:
   push:
-    branches: [wsl-arm64-menu]
+    branches: [wsl-arm64-menu, wsl-space-numbers]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,8 @@ jobs:
         run: python3 scripts/wsl-notices.py dist
       - name: Test clipboard and pane menu
         run: |
-          cargo test --release --locked -p herdr --bin herdr -- pane_menu_ read_clipboard_text_commands_include_session_backends context_menus_capture_stable_targets_and_route_actions | tee test.log
+          cargo test --release --locked -p herdr --bin herdr -- grouped_worktrees_render_parent_branch_and_indented_child pane_menu_ read_clipboard_text_commands_include_session_backends context_menus_capture_stable_targets_and_route_actions | tee test.log
+          grep -F 'grouped_worktrees_render_parent_branch_and_indented_child ... ok' test.log
           grep -F 'pane_menu_copy_requires_a_selection_in_the_target_pane ... ok' test.log
           grep -F 'pane_menu_paste_preserves_text_and_targets_clicked_pane ... ok' test.log
         shell: bash
