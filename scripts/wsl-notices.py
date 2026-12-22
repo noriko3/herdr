@@ -1,4 +1,4 @@
-"""Collect the locked Herdr ARM64 runtime graph and supplemental notices."""
+"""Collect the locked Herdr Linux runtime graph and supplemental notices."""
 import json
 import re
 import subprocess
@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 from shutil import copyfile
 
-TARGET = "aarch64-unknown-linux-musl"
+TARGET = sys.argv[2] if len(sys.argv) > 2 else "aarch64-unknown-linux-musl"
+ARCH = {"aarch64-unknown-linux-musl": "ARM64", "x86_64-unknown-linux-musl": "x64"}[TARGET]
 SUPPLEMENT = Path("distribution/wsl-notices")
 # The four published crates omit the workspace MIT license. Their release
 # tags in ratatui/ratatui contain identical LICENSE files.
@@ -78,5 +79,8 @@ for credit in ["Wez Furlong", "Tokio Contributors", "Florian Dehau"]:
 (out / "THIRD-PARTY-NOTICES.txt").write_text("\n\n".join(sections) + "\n", encoding="utf-8")
 copyfile("LICENSE", out / "LICENSE")
 copyfile("vendor/libghostty-vt/LICENSE", out / "LICENSE-ghostty")
-copyfile("WSL-ARM64.md", out / "WSL-ARM64.md")
-copyfile(SUPPLEMENT / "CHANGES.txt", out / "CHANGES.txt")
+guide = f"WSL-{ARCH}.md"
+copyfile(guide, out / guide)
+changes = (SUPPLEMENT / "CHANGES.txt").read_text(encoding="utf-8")
+changes = changes.replace("ARM64", ARCH).replace("wsl-arm64-menu", f"wsl-{ARCH.lower()}-menu")
+(out / "CHANGES.txt").write_text(changes, encoding="utf-8")
