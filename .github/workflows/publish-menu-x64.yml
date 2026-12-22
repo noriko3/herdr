@@ -1,0 +1,79 @@
+name: Add verified x64 archive to menu-0.9.5-1
+on:
+  push:
+    branches: [publish-menu-x64-1]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'noriko3/herdr' && github.actor == 'noriko3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_REPO: noriko3/herdr
+      TAG: menu-0.9.5-1
+      PKG: herdr-0.9.5-menu.1-linux-x64.tar.gz
+      SOURCE: ce1b3f0ae06c7556c24c1487c4f8e0e5fd4cc6d2
+    steps:
+      - name: Get verified build and current release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > release.json
+          jq -e '.draft == false and (.assets | any(.name == "herdr-0.9.5-menu.1-linux-arm64.tar.gz"))' release.json
+          gh api repos/noriko3/herdr/actions/artifacts/17502884955/zip > build.zip
+          echo '75e2fbfa41740254cc7a2f61f4685e8eb8772edd92a878d144041cb30be5c454  build.zip' | sha256sum -c -
+      - name: Package Linux x64 with its own notices
+        run: |
+          unzip -q build.zip -d herdr-menu
+          (
+            cd herdr-menu
+            grep -Fx "commit=$SOURCE" BUILD_INFO.txt
+            file herdr | grep 'x86-64'
+            sha256sum -c SHA256SUMS
+            for f in LICENSE LICENSE-ghostty CHANGES.txt THIRD-PARTY-NOTICES.txt WSL-x64.md; do test -s "$f"; done
+            chmod 755 herdr
+          )
+          tar -czf "$PKG" herdr-menu
+          sha256sum "$PKG" | tee "$PKG.sha256"
+          cat > notes.md <<'END'
+          ### Linux x64 / WSL2（Intel・AMD）
+
+          `uname -m` が `x86_64` の場合は、WSL の空のディレクトリで以下を実行してください。既存の Herdr とは別のセッションで試せます。
+
+          ```bash
+          base=https://github.com/noriko3/herdr/releases/download/menu-0.9.5-1
+          pkg=herdr-0.9.5-menu.1-linux-x64.tar.gz
+          wget "$base/$pkg" "$base/$pkg.sha256" &&
+          sha256sum -c "$pkg.sha256" &&
+          tar -xzf "$pkg" &&
+          ./herdr-menu/herdr --session menu-test
+          ```
+
+          [x64 ソース](https://github.com/noriko3/herdr/tree/ce1b3f0ae06c7556c24c1487c4f8e0e5fd4cc6d2) · [ビルドとテスト](https://github.com/noriko3/herdr/actions/runs/50956173953)
+
+          WSLg の貼り付けには wl-clipboard が必要です。x64 版のライセンスと変更一覧はアーカイブ内に同梱しています。単独配布の SHA256SUMS、変更一覧、ライセンス注記は ARM64 版用です。
+
+          ### Linux ARM64 / WSL2（aarch64）
+
+          END
+          jq -r '.body' release.json >> notes.md
+      - name: Add x64 files without replacing existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" "$PKG" "$PKG.sha256"
+          gh release edit "$TAG" --title 'Herdr 0.9.5 + Copy/Paste menu • Linux ARM64 & x64 (unofficial)' --notes-file notes.md
+      - name: Check anonymous downloads and checksum
+        run: |
+          mkdir verify
+          cd verify
+          for f in "$PKG" "$PKG.sha256"; do
+            curl -fsSL --retry 4 --retry-all-errors "https://github.com/$GH_REPO/releases/download/$TAG/$f" -o "$f"
+            cmp "$f" "../$f"
+          done
+          sha256sum -c "$PKG.sha256"
