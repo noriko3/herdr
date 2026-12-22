@@ -1,0 +1,71 @@
+name: Document x64 download and installation
+on:
+  push:
+    branches: [docs-menu-x64-download]
+permissions:
+  contents: write
+jobs:
+  notes:
+    if: github.repository == 'noriko3/herdr' && github.actor == 'noriko3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_REPO: noriko3/herdr
+      TAG: menu-0.9.5-1
+    steps:
+      - name: Test the documented commands anonymously
+        shell: bash
+        run: |
+          cat > install.sh <<'END'
+          base=https://github.com/noriko3/herdr/releases/download/menu-0.9.5-1
+          pkg=herdr-0.9.5-menu.1-linux-x64.tar.gz
+          wget "$base/$pkg" "$base/$pkg.sha256" &&
+          sha256sum -c "$pkg.sha256" &&
+          tar -xzf "$pkg" &&
+          install -Dm755 herdr-menu/herdr "$HOME/.local/bin/herdr-menu"
+          END
+          HOME="$RUNNER_TEMP/test-home" bash install.sh
+          "$RUNNER_TEMP/test-home/.local/bin/herdr-menu" --version
+      - name: Update and verify only the release description
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > release.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          body = json.loads(Path("release.json").read_text())["body"]
+          start = body.index("### Linux x64")
+          end = body.index("[x64 ソース]", start)
+          base = "https://github.com/noriko3/herdr/releases/download/menu-0.9.5-1/herdr-0.9.5-menu.1-linux-x64.tar.gz"
+          section = f"""### Linux x64 / WSL2（Intel・AMD）
+
+          WSL で `uname -m` が `x86_64` と表示される場合はこちら。GitHub へのログインは不要です。
+
+          [x64 版をダウンロード]({base}) · [SHA-256]({base}.sha256)
+
+          **ダウンロードとインストール** — WSL の空のディレクトリで実行してください。既存の `herdr` は残ります。以前インストールした `herdr-menu` は上書きされます。
+
+          ```bash
+          {Path("install.sh").read_text().rstrip()}
+          ```
+
+          **起動** — Herdr の外から、別セッションで動作を確認できます。
+
+          ```bash
+          "$HOME/.local/bin/herdr-menu" --session menu-test
+          ```
+
+          """
+          Path("notes.md").write_text(body[:start]+section+body[end:])
+          PY
+          id=$(jq -r .id release.json)
+          gh api --method PATCH "repos/$GH_REPO/releases/$id" -F body=@notes.md --silent
+          gh api "repos/$GH_REPO/releases/$id" > updated.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          updated = json.loads(Path("updated.json").read_text())
+          assert updated["body"].replace("\\r\\n","\\n").strip() == Path("notes.md").read_text().strip()
+          PY
