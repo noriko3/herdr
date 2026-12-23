@@ -1,0 +1,98 @@
+name: Publish unofficial WSL menu build 0.9.5-2
+on:
+  push:
+    branches: [publish-menu-0.9.5-2]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'noriko3/herdr' && github.actor == 'noriko3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_REPO: noriko3/herdr
+      SOURCE: 0ae1e4f0a8898f808d865f6d5a584aefb765e9eb
+      TAG: menu-0.9.5-2
+    steps:
+      - name: Fetch pinned builds
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/noriko3/herdr/actions/artifacts/17581754719/zip > arm64.zip
+          gh api repos/noriko3/herdr/actions/artifacts/17583004518/zip > x64.zip
+          echo 'a20a9e1958542aedf000270eb12f526edd54747d34ead48106cbaad9896d8d4e  arm64.zip' | sha256sum -c -
+          echo 'fab3db10c637a5f6d82acee96d6b5d115911f558031ff6113bb3f1c1504f72eb  x64.zip' | sha256sum -c -
+      - name: Verify and package only the executable, metadata and notices
+        shell: bash
+        run: |
+          set -euo pipefail
+          package() {
+            local arch="$1" guide="$2" machine="$3"
+            local pkg="herdr-0.9.5-menu.2-linux-$arch.tar.gz"
+            mkdir -p "$arch/herdr-menu"
+            (
+              cd "$arch/herdr-menu"
+              unzip -q "../../$arch.zip" herdr BUILD_INFO.txt SHA256SUMS LICENSE LICENSE-ghostty CHANGES.txt THIRD-PARTY-NOTICES.txt "$guide"
+              for f in *; do test -f "$f" && test ! -L "$f" && test -s "$f" || exit 1; done
+              grep -Fx "commit=$SOURCE" BUILD_INFO.txt
+              grep -F 'number workspace' CHANGES.txt
+              grep -F 'Apache License' LICENSE
+              grep -F 'Permission is hereby granted' LICENSE-ghostty
+              sha256sum -c SHA256SUMS
+              file herdr | grep -F "$machine"
+              chmod 755 herdr
+            )
+            tar -czf "$pkg" -C "$arch" herdr-menu
+            sha256sum "$pkg" | tee "$pkg.sha256"
+          }
+          package arm64 WSL-ARM64.md 'ARM aarch64'
+          package x64 WSL-x64.md 'x86-64'
+          sha256sum -c *.sha256
+          cat > notes.md <<'NOTES'
+          [Herdr 0.9.5](https://github.com/herdrdev/herdr) をもとにした非公式の WSL2 / Linux 向けビルドです。
+
+          展開したサイドバーに、ショートカットで切り替える順に Space の番号を表示します。前版の右クリックメニューの Copy / Paste も使えます。キー割り当ては変更しません。
+
+          ### ダウンロードと動作確認
+
+          WSL の `uname -m` が `aarch64` なら **arm64**、`x86_64` なら **x64** を選びます。Windows ネイティブ用ではありません。
+          既存の実行ファイルを上書きせずに試すには、Herdr の外で新しい WSL 端末を開き、空のディレクトリで実行します。
+
+          ```bash
+          (
+            set -e
+            case "$(uname -m)" in
+              aarch64) arch=arm64 ;;
+              x86_64) arch=x64 ;;
+              *) echo 'Unsupported architecture'; exit 1 ;;
+            esac
+            base=https://github.com/noriko3/herdr/releases/download/menu-0.9.5-2
+            pkg=herdr-0.9.5-menu.2-linux-$arch.tar.gz
+            wget "$base/$pkg" "$base/$pkg.sha256"
+            sha256sum -c "$pkg.sha256"
+            tar -xzf "$pkg"
+            ./herdr-menu/herdr --session menu2-test
+          )
+          ```
+
+          WSLg でクリップボードを使う場合は wl-clipboard が必要です。アーカイブ内の導入ガイド、変更点、ライセンスおよび第三者の権利表記もご確認ください。
+
+          [ソース](https://github.com/noriko3/herdr/tree/0ae1e4f0a8898f808d865f6d5a584aefb765e9eb) · [ARM64 ビルド](https://github.com/noriko3/herdr/actions/runs/51144178169) · [x64 ビルド](https://github.com/noriko3/herdr/actions/runs/51144178265)
+          NOTES
+      - name: Publish new fork tag and verify downloaded release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" *.tar.gz *.sha256 --target "$SOURCE" --latest=false \
+            --title 'Herdr 0.9.5 + Space numbers and Copy/Paste • WSL ARM64 & x64 (unofficial)' --notes-file notes.md
+          gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha | grep -Fx "$SOURCE"
+          gh release view "$TAG" --json isDraft,assets,url | jq -e '.isDraft == false and (.assets | length == 4)'
+          gh release download "$TAG" -D check
+          (cd check && sha256sum -c ../*.sha256)
+          diff -q check/herdr-0.9.5-menu.2-linux-arm64.tar.gz.sha256 herdr-0.9.5-menu.2-linux-arm64.tar.gz.sha256
+          diff -q check/herdr-0.9.5-menu.2-linux-x64.tar.gz.sha256 herdr-0.9.5-menu.2-linux-x64.tar.gz.sha256
